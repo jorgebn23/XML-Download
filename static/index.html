@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sefaz XML Downloader</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #232733;
+      --border: #2e3345;
+      --text: #e4e6ed;
+      --text-muted: #8b8fa3;
+      --primary: #4f8ff7;
+      --primary-hover: #3a7de6;
+      --success: #34d399;
+      --error: #f87171;
+      --warning: #fbbf24;
+      --radius: 10px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header h1 { font-size: 18px; font-weight: 600; }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .status-badge {
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-weight: 500;
+    }
+    .status-badge.online { background: rgba(52,211,153,0.15); color: var(--success); }
+    .status-badge.offline { background: rgba(248,113,113,0.15); color: var(--error); }
+
+    .container { max-width: 960px; margin: 0 auto; padding: 28px 24px; }
+
+    .steps { display: flex; gap: 8px; margin-bottom: 24px; }
+    .step {
+      flex: 1; height: 4px; background: var(--border);
+      border-radius: 2px; transition: background 0.3s;
+    }
+    .step.active { background: var(--primary); }
+    .step.done { background: var(--success); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 14px; font-weight: 600; margin-bottom: 16px;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;
+    }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group label {
+      display: block; font-size: 13px; color: var(--text-muted);
+      margin-bottom: 5px; font-weight: 500;
+    }
+    input, select, textarea {
+      width: 100%; padding: 10px 14px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); font-size: 14px;
+      font-family: inherit; outline: none; transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+    textarea {
+      resize: vertical; min-height: 90px;
+      font-family: 'Consolas', 'Monaco', monospace; font-size: 12px;
+    }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .btn {
+      padding: 10px 20px; border: none; border-radius: 8px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      transition: all 0.2s; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary {
+      background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) { background: var(--border); }
+    .btn-success { background: var(--success); color: #000; }
+    .btn-success:hover:not(:disabled) { opacity: 0.85; }
+    .btn-sm { padding: 6px 14px; font-size: 12px; }
+    .btn-group { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+
+    .copy-box {
+      position: relative;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 60px 12px 14px;
+      font-family: 'Consolas', monospace; font-size: 11px;
+      color: var(--warning); word-break: break-all;
+      line-height: 1.5; max-height: 80px; overflow-y: auto;
+    }
+    .copy-box .copy-btn {
+      position: absolute; top: 8px; right: 8px;
+      padding: 4px 10px; font-size: 11px; border-radius: 4px;
+      background: var(--surface2); color: var(--text-muted);
+      border: 1px solid var(--border); cursor: pointer;
+      font-family: inherit;
+    }
+    .copy-box .copy-btn:hover { background: var(--border); color: var(--text); }
+
+    .msg {
+      padding: 10px 14px; border-radius: 8px;
+      font-size: 13px; margin-bottom: 12px; display: none;
+    }
+    .msg.show { display: block; }
+    .msg.success { background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.3); color: var(--success); }
+    .msg.error { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--error); }
+    .msg.info { background: rgba(79,143,247,0.1); border: 1px solid rgba(79,143,247,0.3); color: var(--primary); }
+
+    /* Download options */
+    .download-options {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      margin-bottom: 16px;
+    }
+    .dl-option {
+      padding: 16px 12px; background: var(--surface2);
+      border: 2px solid var(--border); border-radius: 10px;
+      text-align: center; cursor: pointer; transition: all 0.2s;
+    }
+    .dl-option:hover { border-color: var(--primary); }
+    .dl-option.selected { border-color: var(--primary); background: rgba(79,143,247,0.08); }
+    .dl-option-icon { font-size: 24px; margin-bottom: 6px; }
+    .dl-option-title { font-size: 14px; font-weight: 600; }
+    .dl-option-desc { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    .nfe-tipo-row {
+      display: none; margin-bottom: 14px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px;
+    }
+    .nfe-tipo-row.show { display: block; }
+    .nfe-tipo-row label { font-size: 13px; color: var(--text-muted); margin-bottom: 6px; display: block; }
+
+    /* Progress */
+    .progress-container { display: none; margin-top: 16px; }
+    .progress-container.active { display: block; }
+    .progress-bar-bg {
+      width: 100%; height: 8px; background: var(--surface2);
+      border-radius: 4px; overflow: hidden; margin: 10px 0;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--success));
+      border-radius: 4px; transition: width 0.3s; width: 0%;
+    }
+    .progress-info {
+      display: flex; justify-content: space-between;
+      font-size: 13px; color: var(--text-muted);
+    }
+
+    .log-area {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px;
+      font-family: 'Consolas', monospace; font-size: 12px;
+      max-height: 180px; overflow-y: auto; margin-top: 10px; line-height: 1.6;
+    }
+    .log-line { color: var(--text-muted); }
+    .log-line.success { color: var(--success); }
+    .log-line.error { color: var(--error); }
+    .log-line.info { color: var(--primary); }
+
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: var(--surface2); border-radius: 8px; padding: 14px; text-align: center; }
+    .stat-value { font-size: 26px; font-weight: 700; color: var(--primary); }
+    .stat-label { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left; padding: 8px 10px; background: var(--surface2);
+      color: var(--text-muted); font-weight: 600; font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    td { padding: 8px 10px; border-top: 1px solid var(--border); }
+    tr:hover td { background: rgba(79,143,247,0.04); }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff; border-radius: 50%;
+      animation: spin 0.6s linear infinite; display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .section { display: none; }
+    .section.active { display: block; }
+
+    .instruction {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px; font-size: 13px;
+      margin-bottom: 14px; line-height: 1.7;
+    }
+    .instruction ol { padding-left: 20px; }
+    .instruction li { margin-bottom: 3px; }
+    .instruction strong { color: var(--text); }
+    .instruction code {
+      background: var(--surface2); padding: 2px 7px;
+      border-radius: 4px; font-size: 12px; color: var(--warning);
+    }
+
+    .results-section { margin-bottom: 20px; }
+    .results-section-title {
+      font-size: 13px; font-weight: 600; color: var(--text-muted);
+      margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+
+    /* Report button */
+    .report-btn {
+      background: linear-gradient(135deg, #2E7D32, #43A047);
+      color: #fff; border: none; border-radius: 8px;
+      padding: 8px 16px; font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: opacity 0.2s;
+    }
+    .report-btn:hover { opacity: 0.85; }
+    .report-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Sefaz XML Downloader</h1>
+  <div class="header-actions">
+    <button class="report-btn" id="btnRelatorio" onclick="gerarRelatorio()" title="Gerar relatorio Excel dos XMLs ja baixados">
+      &#128202; Relatorio Excel
+    </button>
+    <span id="apiStatus" class="status-badge offline">Verificando...</span>
+  </div>
+</div>
+
+<div class="container">
+  <div class="steps">
+    <div class="step active" id="step1"></div>
+    <div class="step" id="step2"></div>
+  </div>
+
+  <!-- STEP 1: SESSAO -->
+  <div id="sectionLogin" class="section active">
+    <div class="card">
+      <div class="card-title">1. Importar Sessao</div>
+
+      <div class="instruction">
+        <ol>
+          <li>Acesse <strong>sefazonline.ac.gov.br</strong> e faca login</li>
+          <li>Pressione <code>F12</code> &rarr; aba <strong>Console</strong></li>
+          <li>Copie o script abaixo, cole no Console e pressione <strong>Enter</strong></li>
+          <li>O JSON sera copiado automaticamente &mdash; cole no campo abaixo</li>
+        </ol>
+      </div>
+
+      <div class="form-group">
+        <label>Script para extrair cookies:</label>
+        <div class="copy-box" id="scriptBox">
+          <button class="copy-btn" onclick="copiarScript()">Copiar</button>
+          (function(){var c={};document.cookie.split(";").forEach(function(s){var p=s.trim().split("=");var n=decodeURIComponent(p.shift());var v=decodeURIComponent(p.join("="));if(n)c[n]=v});var j=JSON.stringify({cookies:c},null,2);copy(j);console.log("%cCookies copiados! Cole no campo da interface.","color:lime;font-size:14px");console.log(j)})()</div>
+      </div>
+
+      <div class="form-group">
+        <label>Cole aqui o JSON dos cookies:</label>
+        <textarea id="cookiesInput" placeholder='Cole aqui o resultado do script. Exemplo:
+{
+  "cookies": {
+    "JSESSIONID": "abc123...",
+    ...
+  }
+}'></textarea>
+      </div>
+
+      <div id="msgLogin" class="msg"></div>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" id="btnImportar" onclick="importarSessao()">
+          Importar Sessao
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: DOWNLOAD -->
+  <div id="sectionDownload" class="section">
+    <div class="card">
+      <div class="card-title">2. Download de XMLs</div>
+
+      <div id="empresasResumo" style="font-size:13px;color:var(--text-muted);margin-bottom:16px;"></div>
+
+      <label style="font-size:13px;color:var(--text-muted);margin-bottom:8px;display:block;font-weight:500;">
+        O que deseja baixar?
+      </label>
+      <div class="download-options">
+        <div class="dl-option" data-type="nfe" onclick="selectDlType(this)">
+          <div class="dl-option-icon">&#128196;</div>
+          <div class="dl-option-title">NF-e</div>
+          <div class="dl-option-desc">Notas fiscais eletronicas</div>
+        </div>
+        <div class="dl-option" data-type="nfce" onclick="selectDlType(this)">
+          <div class="dl-option-icon">&#128179;</div>
+          <div class="dl-option-title">NFC-e</div>
+          <div class="dl-option-desc">Notas ao consumidor</div>
+        </div>
+        <div class="dl-option selected" data-type="ambos" onclick="selectDlType(this)">
+          <div class="dl-option-icon">&#128230;</div>
+          <div class="dl-option-title">Ambos</div>
+          <div class="dl-option-desc">NF-e + NFC-e juntos</div>
+        </div>
+      </div>
+
+      <div class="nfe-tipo-row show" id="nfeTipoRow">
+        <label>Tipo de NF-e:</label>
+        <select id="nfeTipo">
+          <option value="ambas">Emitidas + Recebidas</option>
+          <option value="emitidas">Somente Emitidas</option>
+          <option value="recebidas">Somente Recebidas</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>Data Inicio</label>
+          <input type="text" id="dataInicio" placeholder="DD/MM/AAAA" maxlength="10">
+        </div>
+        <div class="form-group">
+          <label>Data Fim</label>
+          <input type="text" id="dataFim" placeholder="DD/MM/AAAA" maxlength="10">
+        </div>
+      </div>
+
+      <div id="msgDownload" class="msg"></div>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" id="btnDownload" onclick="iniciarDownload()">
+          Iniciar Download
+        </button>
+      </div>
+
+      <!-- Progress -->
+      <div id="progressContainer" class="progress-container">
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+        <div class="progress-info">
+          <span id="progressText">Aguardando...</span>
+          <span id="progressPercent">0%</span>
+        </div>
+        <div class="log-area" id="logArea"></div>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="resultsCard" class="card" style="display:none;">
+      <div class="card-title">Resultado do Download</div>
+      <div id="resultsContent"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = window.location.origin;
+let tokenSessao = '';
+let empresas = [];
+let selectedEmpresas = new Set(); // CNPJs selected
+let selectedDlType = 'ambos';
+
+// Helpers
+async function apiCall(method, path, body) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Erro ' + res.status);
+  return data;
+}
+
+function showMsg(id, text, type) {
+  const el = document.getElementById(id);
+  el.className = 'msg show ' + type;
+  el.textContent = text;
+}
+function hideMsg(id) { document.getElementById(id).className = 'msg'; }
+
+function updateSteps(n) {
+  for (let i = 1; i <= 3; i++) {
+    const el = document.getElementById('step' + i);
+    el.className = 'step' + (i < n ? ' done' : i === n ? ' active' : '');
+  }
+}
+
+function showSection(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const map = { sectionLogin: 1, sectionDownload: 2 };
+  updateSteps(map[id] || 1);
+}
+
+function formatCnpj(c) {
+  return c.length === 14
+    ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')
+    : c;
+}
+
+function ts() { return new Date().toLocaleTimeString('pt-BR'); }
+
+function addLog(text, type) {
+  const area = document.getElementById('logArea');
+  const d = document.createElement('div');
+  d.className = 'log-line ' + (type || '');
+  d.textContent = '[' + ts() + '] ' + text;
+  area.appendChild(d);
+  area.scrollTop = area.scrollHeight;
+}
+
+// Date auto-format
+document.querySelectorAll('#dataInicio, #dataFim').forEach(input => {
+  input.addEventListener('input', function() {
+    let v = this.value.replace(/\D/g, '');
+    if (v.length > 2) v = v.slice(0,2) + '/' + v.slice(2);
+    if (v.length > 5) v = v.slice(0,5) + '/' + v.slice(5,9);
+    this.value = v;
+  });
+});
+
+// Health
+async function checkHealth() {
+  const b = document.getElementById('apiStatus');
+  try {
+    await apiCall('GET', '/health');
+    b.className = 'status-badge online'; b.textContent = 'API Online';
+  } catch {
+    b.className = 'status-badge offline'; b.textContent = 'API Offline';
+  }
+}
+checkHealth();
+setInterval(checkHealth, 30000);
+
+// Copy script
+function copiarScript() {
+  const box = document.getElementById('scriptBox');
+  const btn = box.querySelector('.copy-btn');
+  const btnText = btn.textContent;
+  const fullText = box.textContent.replace(btnText, '').trim();
+  navigator.clipboard.writeText(fullText).then(() => {
+    btn.textContent = 'Copiado!';
+    setTimeout(() => btn.textContent = 'Copiar', 2000);
+  }).catch(() => {
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    btn.textContent = 'Selecione e copie';
+    setTimeout(() => btn.textContent = 'Copiar', 3000);
+  });
+}
+
+// 1. Import session
+async function importarSessao() {
+  hideMsg('msgLogin');
+  const raw = document.getElementById('cookiesInput').value.trim();
+  if (!raw) { showMsg('msgLogin', 'Cole o JSON dos cookies no campo acima.', 'error'); return; }
+
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+    if (!payload.cookies) {
+      if (payload.JSESSIONID || Object.keys(payload).length > 0) {
+        payload = { cookies: payload };
+      } else {
+        throw new Error('formato invalido');
+      }
+    }
+  } catch {
+    showMsg('msgLogin', 'JSON invalido. Cole exatamente o que o script gerou.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('btnImportar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Importando...';
+
+  try {
+    const data = await apiCall('POST', '/importar-sessao', payload);
+    tokenSessao = data.token_sessao;
+    empresas = data.empresas || [];
+    showMsg('msgLogin', 'Sessao importada com sucesso! ' + empresas.length + ' empresa(s) encontrada(s).', 'success');
+
+    setTimeout(() => {
+      if (empresas.length >= 1) {
+        // Use the active company (first in the list from the session)
+        selectedEmpresas = new Set([empresas[0].cnpj]);
+        updateEmpresasResumo();
+        showSection('sectionDownload');
+      } else {
+        showMsg('msgLogin', 'Nenhuma empresa encontrada na sessao.', 'error');
+      }
+    }, 600);
+  } catch (err) {
+    showMsg('msgLogin', err.message, 'error');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = 'Importar Sessao';
+}
+
+function updateEmpresasResumo() {
+  const el = document.getElementById('empresasResumo');
+  const emp = empresas.find(e => selectedEmpresas.has(e.cnpj));
+  if (emp) {
+    el.innerHTML = 'Contribuinte ativo: <strong style="color:var(--text)">' +
+      (emp.razao_social || '') + '</strong> (' + formatCnpj(emp.cnpj) + ')';
+  }
+}
+
+// 3. Download
+function selectDlType(el) {
+  document.querySelectorAll('.dl-option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedDlType = el.dataset.type;
+  const row = document.getElementById('nfeTipoRow');
+  row.classList.toggle('show', selectedDlType === 'nfe' || selectedDlType === 'ambos');
+}
+
+async function iniciarDownload() {
+  hideMsg('msgDownload');
+  const di = document.getElementById('dataInicio').value;
+  const df = document.getElementById('dataFim').value;
+
+  if (!di || !df) { showMsg('msgDownload', 'Preencha as datas.', 'error'); return; }
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(di) || !/^\d{2}\/\d{2}\/\d{4}$/.test(df)) {
+    showMsg('msgDownload', 'Formato invalido. Use DD/MM/AAAA.', 'error'); return;
+  }
+
+  const btn = document.getElementById('btnDownload');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Baixando...';
+
+  const prog = document.getElementById('progressContainer');
+  prog.classList.add('active');
+  document.getElementById('logArea').innerHTML = '';
+  document.getElementById('resultsCard').style.display = 'none';
+
+  const nfeTipo = document.getElementById('nfeTipo').value;
+  const startTime = Date.now();
+
+  try {
+    const endpoint = '/tasks/download';
+    const body = {
+      token_sessao: tokenSessao,
+      tipo_download: selectedDlType,
+      nfe_tipo: nfeTipo,
+      data_inicio: di,
+      data_fim: df,
+    };
+    addLog('Iniciando download...', 'info');
+
+    const taskData = await apiCall('POST', endpoint, body);
+    const taskId = taskData.task_id;
+    addLog('Task criada: ' + taskId, 'info');
+
+    // Poll progress
+    let lastBaixadas = 0;
+
+    const poll = async () => {
+      try {
+        const p = await apiCall('GET', '/progresso/' + taskId);
+        const pct = p.total_estimado > 0 ? Math.round((p.baixadas / p.total_estimado) * 100) : 0;
+        document.getElementById('progressBar').style.width = Math.min(pct, 99) + '%';
+        document.getElementById('progressPercent').textContent = Math.min(pct, 99) + '%';
+        document.getElementById('progressText').textContent = p.fase + ' (' + p.baixadas + '/' + p.total_estimado + ')';
+
+        if (p.baixadas > lastBaixadas) {
+          addLog(p.fase + ' - ' + p.baixadas + '/' + p.total_estimado + ' notas', 'info');
+          lastBaixadas = p.baixadas;
+        }
+
+        if (p.status === 'done') {
+          document.getElementById('progressBar').style.width = '100%';
+          document.getElementById('progressPercent').textContent = '100%';
+          const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+          document.getElementById('progressText').textContent = 'Concluido em ' + elapsed + 's';
+
+          addLog('Download finalizado em ' + elapsed + 's', 'success');
+          renderResults(p.resultados);
+          btn.disabled = false;
+          btn.innerHTML = 'Iniciar Download';
+          return;
+        }
+
+        if (p.status === 'error') {
+          addLog('ERRO: ' + p.erro, 'error');
+          showMsg('msgDownload', p.erro, 'error');
+          document.getElementById('progressText').textContent = 'Erro';
+
+          btn.disabled = false;
+          btn.innerHTML = 'Iniciar Download';
+          return;
+        }
+
+        setTimeout(poll, 1000);
+      } catch (err) {
+        addLog('Erro ao consultar progresso: ' + err.message, 'error');
+        setTimeout(poll, 2000);
+      }
+    };
+    setTimeout(poll, 500);
+  } catch (err) {
+    addLog('ERRO: ' + err.message, 'error');
+    showMsg('msgDownload', err.message, 'error');
+    document.getElementById('progressText').textContent = 'Erro';
+    btn.disabled = false;
+    btn.innerHTML = 'Iniciar Download';
+  }
+}
+
+// Render results (single company)
+function renderResults(results) {
+  const card = document.getElementById('resultsCard');
+  card.style.display = '';
+  const content = document.getElementById('resultsContent');
+  let html = '';
+  let totalNotas = 0, totalXml = 0, totalCached = 0;
+
+  function buildSection(title, data, isNfce) {
+    if (!data) return '';
+    const notas = data.notas || [];
+    const comXml = notas.filter(n => n.xml_base64 || n.arquivo_salvo).length;
+    const cached = notas.filter(n => n.ja_existia).length;
+    totalNotas += notas.length;
+    totalXml += comXml;
+    totalCached += cached;
+
+    let s = '<div class="results-section">';
+    s += '<div class="results-section-title">' + title + ' &mdash; ' + notas.length + ' notas';
+    if (cached > 0) s += ' (' + cached + ' ja existiam)';
+    s += '</div>';
+    s += '<div class="table-wrap"><table><thead><tr>';
+    if (isNfce) {
+      s += '<th>Chave de Acesso</th><th>Data</th><th>Status</th><th>Arquivo</th>';
+    } else {
+      s += '<th>Num</th><th>Chave de Acesso</th><th>Data</th><th>Valor</th><th>Status</th>';
+    }
+    s += '</tr></thead><tbody>';
+    notas.forEach(n => {
+      const salvo = n.arquivo_salvo || n.xml_base64;
+      const status = n.ja_existia ? 'Cache' : (salvo ? 'Baixado' : 'Falha');
+      const cor = n.ja_existia ? 'var(--warning)' : (salvo ? 'var(--success)' : 'var(--error)');
+      s += '<tr>';
+      if (isNfce) {
+        s += '<td style="font-family:monospace;font-size:11px;">' + (n.chave_acesso ? n.chave_acesso.slice(0,30) + '...' : '-') + '</td>';
+        s += '<td>' + (n.data_emissao || '-') + '</td>';
+        s += '<td style="color:' + cor + ';font-weight:600;">' + status + '</td>';
+        s += '<td style="font-family:monospace;font-size:10px;color:var(--text-muted);max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + (n.arquivo_salvo || '-') + '</td>';
+      } else {
+        s += '<td>' + (n.numero || '-') + '</td>';
+        s += '<td style="font-family:monospace;font-size:11px;">' + (n.chave_acesso ? n.chave_acesso.slice(0,25) + '...' : '-') + '</td>';
+        s += '<td>' + (n.data_emissao || '-') + '</td>';
+        s += '<td>' + (n.valor_total || '-') + '</td>';
+        s += '<td style="color:' + cor + ';font-weight:600;">' + status + '</td>';
+      }
+      s += '</tr>';
+    });
+    s += '</tbody></table></div></div>';
+    return s;
+  }
+
+  if (results.nfe) html += buildSection('NF-e', results.nfe, false);
+  if (results.nfce) html += buildSection('NFC-e', results.nfce, true);
+
+  const statsHtml = '<div class="stats">' +
+    '<div class="stat-card"><div class="stat-value">' + totalNotas + '</div><div class="stat-label">Total de Notas</div></div>' +
+    '<div class="stat-card"><div class="stat-value" style="color:var(--success)">' + totalXml + '</div><div class="stat-label">XMLs Salvos</div></div>' +
+    (totalCached > 0 ? '<div class="stat-card"><div class="stat-value" style="color:var(--warning)">' + totalCached + '</div><div class="stat-label">Do Cache</div></div>' : '') +
+    '<div class="stat-card"><div class="stat-value" style="color:' + (totalNotas - totalXml ? 'var(--error)' : 'var(--text-muted)') + '">' + (totalNotas - totalXml) + '</div><div class="stat-label">Sem XML</div></div>' +
+    '</div>';
+
+  content.innerHTML = statsHtml + html;
+}
+
+// Report
+async function gerarRelatorio() {
+  const btn = document.getElementById('btnRelatorio');
+  btn.disabled = true;
+  btn.innerHTML = '&#9203; Gerando...';
+
+  try {
+    const res = await fetch(API + '/relatorio/excel');
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(data.detail || 'Erro ' + res.status);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'relatorio_regimes.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('Erro ao gerar relatorio: ' + err.message);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '&#128202; Relatorio Excel';
+}
+</script>
+
+</body>
+</html>
