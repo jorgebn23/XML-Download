@@ -216,3 +216,53 @@ class InspectionResponse(APIModel):
     hidden_fields: dict[str, Any] = Field(default_factory=dict)
     ultimo_json: dict[str, Any] | None = None
     ultimo_texto: str | None = None
+
+
+class FiscalLegalBasis(APIModel):
+    title: str
+    source_url: str = ""
+    description: str = ""
+
+
+class FiscalConsultRequest(APIModel):
+    ncm: str
+    regime: Literal["simples_nacional", "lucro_presumido", "lucro_real"]
+    tipo_saida: Literal["interna", "interestadual"]
+    data_operacao: str | None = None
+
+    @field_validator("ncm")
+    @classmethod
+    def validate_ncm(cls, value: str) -> str:
+        digits = re.sub(r"\D+", "", value)
+        if len(digits) != 8:
+            raise ValueError("ncm deve conter 8 digitos")
+        return digits
+
+    @field_validator("data_operacao")
+    @classmethod
+    def validate_optional_date(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        if not DATE_PATTERN.match(value):
+            raise ValueError("a data_operacao deve estar no formato DD/MM/AAAA")
+        return value
+
+
+class FiscalConsultResponse(APIModel):
+    uf: str
+    ncm: str
+    ncm_formatado: str
+    descricao_ncm: str
+    regime: str
+    tipo_saida: str
+    cst_icms: str
+    aliq_icms: float
+    cst_pis: str
+    aliq_pis: float
+    cst_cofins: str
+    aliq_cofins: float
+    incidencia_pis_cofins: str
+    fundamento_legal: list[FiscalLegalBasis] = Field(default_factory=list)
+    observacoes: list[str] = Field(default_factory=list)
+    confianca: Literal["baixa", "media", "alta"]
+    revisao_manual: bool = False

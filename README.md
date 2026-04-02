@@ -55,6 +55,13 @@ O portal aceita no maximo **15 dias** por intervalo de pesquisa. A API divide au
 ```text
 main.py
 exportar_cookies.js
+fiscal_mvp/
+  README.md
+  ROADMAP.md
+  schema_mvp.sql
+  import_ncm.py
+  engine.py
+  data/
 sefaz/
   __init__.py
   auth.py
@@ -69,6 +76,40 @@ utils/
 requirements.txt
 README.md
 ```
+
+## Motor Fiscal MVP
+
+O repositorio agora tambem contem um modulo inicial de motor fiscal em `fiscal_mvp/`.
+
+Escopo atual:
+
+- UF inicial: `AC`
+- operacao inicial: `saida`
+- tipos de saida: `interna` e `interestadual`
+- tributos: `ICMS`, `PIS` e `COFINS`
+- regimes: `simples_nacional`, `lucro_presumido`, `lucro_real`
+
+Arquivos principais:
+
+- `fiscal_mvp/ROADMAP.md`: etapas do projeto
+- `fiscal_mvp/schema_mvp.sql`: schema inicial do banco
+- `fiscal_mvp/import_ncm.py`: gera a carga da NCM
+- `fiscal_mvp/engine.py`: motor v1 com regra geral e suporte a excecoes por `NCM`
+- `fiscal_mvp/README.md`: plano e estado atual do trabalho
+
+O que ja foi feito:
+
+- modelagem inicial do banco em PostgreSQL
+- carga da `NCM` oficial com `10.515` registros
+- regras gerais de `ICMS AC`
+- regras gerais de `PIS/COFINS` por regime
+- endpoint `POST /consulta-tributaria` integrado na FastAPI
+
+Banco local usado no desenvolvimento atual:
+
+- host: `127.0.0.1`
+- porta: `5434`
+- banco: `sefaz_fiscal_mvp`
 
 ## Como rodar
 

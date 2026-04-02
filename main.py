@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from fiscal_mvp.engine import FiscalEngine
 from models.schemas import (
     AllCompaniesDownloadRequest,
     AllCompaniesDownloadResponse,
@@ -21,6 +22,8 @@ from models.schemas import (
     DownloadTaskRequest,
     DownloadTaskResponse,
     DownloadXmlsRequest,
+    FiscalConsultRequest,
+    FiscalConsultResponse,
     HealthResponse,
     ImportarSessaoRequest,
     ImportarSessaoResponse,
@@ -52,6 +55,8 @@ app = FastAPI(
     description="API REST em FastAPI para autenticar no portal Sefaz Online do Acre e automatizar a busca de XMLs de NF-e e NFC-e.",
 )
 
+fiscal_engine = FiscalEngine()
+
 
 def get_stored_session(token_sessao: str) -> StoredSession:
     stored_session = session_store.get(token_sessao)
@@ -75,6 +80,23 @@ def raise_http_error(exc: Exception) -> None:
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     return HealthResponse(status="ok")
+
+
+@app.post("/consulta-tributaria", response_model=FiscalConsultResponse)
+def consulta_tributaria(request: FiscalConsultRequest) -> FiscalConsultResponse:
+    try:
+        return fiscal_engine.consult(
+            ncm=request.ncm,
+            regime=request.regime,
+            tipo_saida=request.tipo_saida,
+            data_operacao=request.data_operacao,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Erro interno no motor fiscal: {exc}") from exc
 
 
 @app.post("/login", response_model=LoginResponse)
