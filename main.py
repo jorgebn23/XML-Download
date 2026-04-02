@@ -55,8 +55,6 @@ app = FastAPI(
     description="API REST em FastAPI para autenticar no portal Sefaz Online do Acre e automatizar a busca de XMLs de NF-e e NFC-e.",
 )
 
-fiscal_engine = FiscalEngine()
-
 
 def get_stored_session(token_sessao: str) -> StoredSession:
     stored_session = session_store.get(token_sessao)
@@ -85,7 +83,7 @@ def health() -> HealthResponse:
 @app.post("/consulta-tributaria", response_model=FiscalConsultResponse)
 def consulta_tributaria(request: FiscalConsultRequest) -> FiscalConsultResponse:
     try:
-        return fiscal_engine.consult(
+        return FiscalEngine().consult(
             ncm=request.ncm,
             regime=request.regime,
             tipo_saida=request.tipo_saida,

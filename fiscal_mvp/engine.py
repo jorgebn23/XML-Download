@@ -27,16 +27,17 @@ def parse_operation_date(value: str | None) -> date:
 @dataclass(frozen=True)
 class DbConfig:
     host: str
-    port: int
+    port: int | None
     dbname: str
     user: str
     password: str | None
 
     @classmethod
     def from_env(cls) -> "DbConfig":
+        raw_port = os.getenv("PGPORT")
         return cls(
             host=os.getenv("PGHOST", "127.0.0.1"),
-            port=int(os.getenv("PGPORT", "5432")),
+            port=int(raw_port) if raw_port else None,
             dbname=os.getenv("PGDATABASE", "sefaz_fiscal_mvp"),
             user=os.getenv("PGUSER", "postgres"),
             password=os.getenv("PGPASSWORD") or os.getenv("POSTGRES_PASSWORD"),
@@ -45,17 +46,30 @@ class DbConfig:
 
 class FiscalEngine:
     def __init__(self, db_config: DbConfig | None = None) -> None:
-        self.db_config = db_config or DbConfig.from_env()
+        self.db_config = db_config
 
     def _connect(self) -> psycopg.Connection:
-        return psycopg.connect(
-            host=self.db_config.host,
-            port=self.db_config.port,
-            dbname=self.db_config.dbname,
-            user=self.db_config.user,
-            password=self.db_config.password,
-            row_factory=dict_row,
-        )
+        config = self.db_config or DbConfig.from_env()
+        candidate_ports = [config.port] if config.port is not None else [5434, 5432]
+        last_error: Exception | None = None
+
+        for candidate_port in candidate_ports:
+            try:
+                return psycopg.connect(
+                    host=config.host,
+                    port=candidate_port,
+                    dbname=config.dbname,
+                    user=config.user,
+                    password=config.password,
+                    row_factory=dict_row,
+                    connect_timeout=3,
+                )
+            except Exception as exc:
+                last_error = exc
+
+        if last_error is not None:
+            raise last_error
+        raise RuntimeError("Nao foi possivel determinar uma configuracao valida de conexao com o PostgreSQL.")
 
     def _fetch_ncm(self, conn: psycopg.Connection, ncm_digits: str) -> dict:
         query = """

@@ -68,6 +68,13 @@ set PGUSER=postgres
 set PGPASSWORD=sua_senha
 ```
 
+Se `PGPORT` nao for informado, o runtime tenta automaticamente:
+
+1. `5434`
+2. `5432`
+
+Isso existe para tolerar ambientes locais com mais de uma instancia instalada.
+
 ## Endpoint do motor v1
 
 `POST /consulta-tributaria`
